@@ -5,7 +5,7 @@
   "description": "Smart WiFi Intrusion Detection System",
   "author": "SALAMANDA Team <team@salamanda.dev>",
   "type": "module",
-  "main": "electron/main.cjs",
+  "main": "electron/dist/main.js",
   "scripts": {
     "dev": "tsx server.ts",
     "dev:capture": "bash scripts/setup-capture.sh 2>/dev/null || bash scripts/setup-capture-linux.sh 2>/dev/null || true && tsx server.ts",
@@ -14,8 +14,8 @@
     "build": "vite build",
     "build:server": "esbuild server.ts --bundle --platform=node --format=cjs --external:cap --external:onnxruntime-node --external:vite --sourcemap --outfile=dist/server.cjs",
     "build:all": "npm run build && npm run build:server",
-    "desktop": "electron .",
-    "desktop:dev": "npx concurrently -k \"npm run dev\" \"npx wait-on http://localhost:3000 && electron .\"",
+    "desktop": "npx tsc -p electron/tsconfig.json && electron .",
+    "desktop:dev": "npx tsc -p electron/tsconfig.json && npx concurrently -k \"npm run dev\" \"npx wait-on http://localhost:3000 && electron .\"",
     "desktop:build:win": "npm run build:all && npx tsc -p electron/tsconfig.json && npx electron-builder --win --config.win.target=nsis",
     "desktop:build:portable": "npm run build:all && npx tsc -p electron/tsconfig.json && npx electron-builder --win --config.win.target=portable",
     "desktop:build:linux": "npm run build:all && npx tsc -p electron/tsconfig.json && npx electron-builder --linux",
@@ -31,14 +31,12 @@
       "output": "release"
     },
     "asarUnpack": [
-      "dist/server.cjs",
-      "dist/server.cjs.map",
+      "dist/**/*",
       "node_modules/cap/**/*",
       "node_modules/onnxruntime-node/**/*"
     ],
     "files": [
-      "electron/main.cjs",
-      "electron/preload.cjs",
+      "electron/dist/**/*",
       "dist/**/*",
       "models/**/*",
       "data/wids-config.json",

@@ -2,7 +2,10 @@ import express from "express";
 import path from "path";
 import fs from "fs";
 import crypto from "crypto";
-import { createServer as createViteServer } from "vite";
+// NOTE: `vite` is deliberately NOT statically imported here — the production
+// esbuild bundle keeps it external, and a plain-Node packaged child process
+// cannot require() from inside app.asar. It is loaded dynamically only in the
+// dev branch of startServer().
 // onnxruntime-node is optional — load dynamically so missing native binary doesn't crash startup
 let ort: typeof import("onnxruntime-node") | null = null;
 async function loadOrt() {
@@ -26,7 +29,9 @@ try {
       if (eq === -1) continue;
       const key = trimmed.slice(0, eq).trim();
       const val = trimmed.slice(eq + 1).trim().replace(/^["']|["']$/g, "");
-      if (key) process.env[key] = val; // always override — .env.local takes full precedence
+      // Server runtime controls (port, dist dir) must not be overridden by the
+      // env file — the launcher (e.g. Electron) sets them explicitly.
+      if (key && !["PORT", "HOST", "NODE_ENV", "DIST_DIR"].includes(key)) process.env[key] = val;
     }
   }
 } catch { /* ignore */ }
@@ -2370,17 +2375,26 @@ Rules:
 
   // Vite / static
   if (process.env.NODE_ENV !== "production") {
+    // Dev mode: Vite middleware for HMR. Loaded dynamically so the
+    // production bundle never requires `vite` at require-time.
+    const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({ server: { middlewareMode: true }, appType: "spa" });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.join(process.cwd(), "dist");
+    // Production: serve the built SPA. DIST_DIR lets the packaged Electron
+    // app point at the bundled frontend (default: <cwd>/dist).
+    const distPath = process.env.DIST_DIR ?? path.join(process.cwd(), "dist");
     app.use(express.static(distPath));
     app.get("*", (_req, res) => res.sendFile(path.join(distPath, "index.html")));
   }
 
   const HOST = process.env.HOST ?? "127.0.0.1";
-  app.listen(PORT, HOST, () => {
-    console.log(`SALAMANDA WIDS running on http://localhost:${PORT}`);
+  // PORT=0 lets the OS pick a free port (used by the packaged desktop app);
+  // the actual bound port is reported in the startup line below.
+  const server = app.listen(PORT, HOST, () => {
+    const boundPort = (server.address() as import("net").AddressInfo).port;
+    console.log(`SALAMANDA WIDS running on http://${HOST}:${boundPort} (boundPort=${boundPort})`);
+
 
     // ── Clear stale dismissed/old alerts from DB on startup ──────────────────
     // Fire-and-forget — delayed 3s, silences timeout/canceling errors
@@ -2527,6 +2541,17 @@ Rules:
         updated_at: new Date().toISOString(),
       }).eq("id", 1), "stats sync");
     }, 30_000);
+  });
+
+  // Fail loudly and non-zero if the port can't be bound (e.g. EADDRINUSE),
+  // instead of crashing with an unhandled event.
+  server.on("error", (err: NodeJS.ErrnoException) => {
+    if (err.code === "EADDRINUSE") {
+      console.error(`✗ Port ${PORT} is already in use (EADDRINUSE). Stop the other process or set PORT=0 to auto-pick a free port.`);
+    } else {
+      console.error("✗ Server failed to listen:", err);
+    }
+    process.exit(1);
   });
 }
 

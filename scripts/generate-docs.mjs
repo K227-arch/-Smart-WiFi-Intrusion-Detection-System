@@ -188,7 +188,7 @@ const section2 = [
   bullet("Realtime: Server-Sent Events (SSE) at /api/stream for live packet streaming and alert push"),
   bullet("ML Runtime: onnxruntime-node — ONNX models run in-process with no Python dependency at runtime"),
   bullet("Packet Capture: libpcap via the `cap` native module (Npcap on Windows)"),
-  bullet("Desktop: Electron wrapper (electron/main.cjs) for native app distribution"),
+  bullet("Desktop: Electron wrapper (electron/dist/main.js, compiled from electron/main.ts) for native app distribution"),
   bullet("CI/CD: GitHub Actions workflows for Docker multi-arch image + Electron desktop release builds"),
   new Paragraph({ children: [new PageBreak()] }),
 ];
