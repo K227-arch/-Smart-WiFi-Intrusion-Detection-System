@@ -118,7 +118,7 @@ const coverPage = [
     spacing: { after: 400 },
   }),
   new Paragraph({
-    children: [new TextRun({ text: "System Documentation v2.0", bold: true, size: 32, color: C.slate })],
+    children: [new TextRun({ text: "System Documentation v2.1", bold: true, size: 32, color: C.slate })],
     alignment: AlignmentType.CENTER,
     spacing: { after: 80 },
   }),
@@ -146,13 +146,15 @@ const coverPage = [
 const section1 = [
   h("1. Executive Summary"),
   p("SALAMANDA (Smart Adaptive Local Area Monitoring And Network Defense Architecture) is a full-stack, real-time Wireless Intrusion Detection System (WIDS) designed for deployment in SMEs, academic institutions, and enterprise environments. It provides continuous monitoring of both wireless (802.11) and wired network traffic, combining signature-based rules, statistical anomaly detection, and machine learning inference to identify and alert on a broad spectrum of cyber threats."),
-  p("Unlike cloud-dependent security platforms, SALAMANDA runs entirely on-premises — a single Node.js process captures live packets from the host machine's network interface, runs ONNX-powered ML models locally, and serves a React-based dashboard to authorized users over the LAN. No data leaves the premises."),
-  infoBox("Key Metrics at a Glance",
-    "• Detection accuracy: 96% overall (Chapter 6 thesis evaluation)",
-    "• Supported attack types: 12+ including Rogue AP, Deauth Flood, MAC Spoofing, SYN Flood, DNS Tunneling, ARP Spoofing, Port Scan, Brute Force",
-    "• ML models: 3 ONNX models (Random Forest v1, Random Forest v2 NSL-KDD, Gaussian Naive Bayes fallback)",
+  p("Unlike cloud-dependent security platforms, SALAMANDA runs entirely on-premises — a single Node.js process captures live packets from the host machine's network interface, runs ONNX-powered ML models locally, and serves a React-based dashboard to authorized users over the LAN. No sensitive data leaves the premises."),
+  infoBox("Key Metrics at a Glance — v2.1",
+    "• Detection accuracy: 96% overall (thesis evaluation, Chapter 7)",
+    "• Supported attack types: 9 primary + 5 network-layer (Rogue AP, Deauth Flood, MAC Spoofing, ARP Spoofing, DNS Tunneling, SYN Flood, Port Scan, Brute Force, Anomaly, Malware)",
+    "• ML models: 3 ONNX models (Random Forest v1 wireless, Random Forest v2 NSL-KDD, Gaussian Naive Bayes fallback)",
     "• Response latency: < 200 ms from packet capture to alert",
     "• Auth: Email + 2FA OTP — no external auth service required",
+    "• Deployment: Docker (all platforms), Electron desktop (Win/Linux/macOS), Node.js native",
+    "• Cloud sync: Optional Supabase PostgreSQL (fire-and-forget, app works fully local without it)",
   ),
   new Paragraph({ children: [new PageBreak()] }),
 ];
@@ -180,12 +182,14 @@ const section2 = [
   new Paragraph({ text: "", spacing: { after: 200 } }),
   h("2.3 Architecture Overview", HeadingLevel.HEADING_2),
   p("SALAMANDA follows a monolithic-server, single-page-application architecture:"),
-  bullet("Backend: Node.js + Express (TypeScript), compiled via tsx"),
-  bullet("Frontend: React 19 + Vite 6 + Tailwind CSS 3.4"),
-  bullet("Database: InsForge (PostgreSQL-compatible, optional) + local JSON fallback"),
-  bullet("Realtime: Server-Sent Events (SSE) for live packet streaming; InsForge WebSocket pub/sub for multi-user alert sync"),
+  bullet("Backend: Node.js 20 + Express (TypeScript), compiled via tsx/esbuild"),
+  bullet("Frontend: React 19 + Vite 6 + Tailwind CSS v4 (no PostCSS config needed)"),
+  bullet("Database: Supabase PostgreSQL (optional) + local JSON file fallback (data/*.json)"),
+  bullet("Realtime: Server-Sent Events (SSE) at /api/stream for live packet streaming and alert push"),
   bullet("ML Runtime: onnxruntime-node — ONNX models run in-process with no Python dependency at runtime"),
   bullet("Packet Capture: libpcap via the `cap` native module (Npcap on Windows)"),
+  bullet("Desktop: Electron wrapper (electron/main.cjs) for native app distribution"),
+  bullet("CI/CD: GitHub Actions workflows for Docker multi-arch image + Electron desktop release builds"),
   new Paragraph({ children: [new PageBreak()] }),
 ];
 
@@ -239,7 +243,7 @@ const section3 = [
 // ── Section 4 — Dashboard & UI Modules ───────────────────────────────────────
 const section4 = [
   h("4. Dashboard Modules"),
-  p("The SALAMANDA web interface is served at http://localhost:3000 and is accessible from any browser on the same network. It is organized into ten functional tabs:"),
+  p("The SALAMANDA web interface is served at http://localhost:3000 and is accessible from any browser on the same network. It is organized into fifteen functional tabs:"),
 
   h("4.1 Dashboard (Home)", HeadingLevel.HEADING_2),
   p("The main dashboard provides an at-a-glance security posture view:"),
@@ -308,6 +312,36 @@ const section4 = [
   bullet("Quick-command palette: 21 pre-built commands in 6 groups (Network Info, DNS, Connectivity, WiFi, Security, System)"),
   bullet("Copy output to clipboard, clear buffer"),
   bullet("AI Agent (requires Gemini API key): Accept natural language tasks, plan and execute relevant commands, summarise results using Gemini 1.5 Flash"),
+
+  h("4.11 Activity Monitor", HeadingLevel.HEADING_2),
+  p("Per-device website and application usage timeline, sourced from the /api/activity endpoint:"),
+  bullet("Which devices are talking to which services (derived from DNS and flow data)"),
+  bullet("Time-bucketed activity summaries per device"),
+  bullet("Useful for identifying what a suspicious device has been doing"),
+
+  h("4.12 IP Configuration", HeadingLevel.HEADING_2),
+  p("Local network stack visibility via /api/ip/* endpoints:"),
+  bullet("Addresses: all local IPs across interfaces (interface, family, address, netmask, MAC, internal)"),
+  bullet("Routes: parsed system routing table"),
+  bullet("DHCP: devices with assigned IPs (MAC, IP, hostname, first/last seen)"),
+  bullet("DNS: configured DNS resolver servers"),
+  bullet("Firewall: current flow table (filtered connections)"),
+
+  h("4.13 Routing Table", HeadingLevel.HEADING_2),
+  bullet("Full parsed routing table (destination, gateway, netmask, interface, metric)"),
+  bullet("Raw output from the OS routing command (route print / ip route show / netstat -rn)"),
+  bullet("Useful for spotting attacker-injected routes (traffic redirection)"),
+
+  h("4.14 System Resources", HeadingLevel.HEADING_2),
+  bullet("Live CPU load, memory usage, and process uptime"),
+  bullet("Disk and network I/O counters"),
+  bullet("Server-side process health for ops monitoring"),
+
+  h("4.15 Network Tools", HeadingLevel.HEADING_2),
+  bullet("Ping: ICMP echo test with configurable count (/api/tools/ping)"),
+  bullet("Traceroute: full path to a host (/api/tools/traceroute)"),
+  bullet("IP Scan: discover live hosts in a CIDR range (/api/tools/ipscan)"),
+  bullet("Bandwidth monitor: packets/second and traffic buckets (/api/tools/bandwidth)"),
   new Paragraph({ children: [new PageBreak()] }),
 ];
 
@@ -370,14 +404,13 @@ const section6 = [
   p("New alerts are:"),
   bullet("Stored in memory (up to 200, trimmed FIFO)"),
   bullet("Written to data/wids-alerts.json (last 200, last 24 hours)"),
-  bullet("Written to InsForge PostgreSQL database (async, fire-and-forget)"),
+  bullet("Written to Supabase PostgreSQL database (async, fire-and-forget, no-op if unconfigured)"),
   bullet("Broadcast via SSE to all connected browser clients"),
-  bullet("Broadcast via InsForge realtime WebSocket for multi-user dashboards"),
 
   h("6.5 Frontend Updates", HeadingLevel.HEADING_2),
   p("The React frontend receives alerts in two ways:"),
-  bullet("Initial load: fetches /api/alerts (or InsForge DB) on mount"),
-  bullet("Realtime: InsForge WebSocket pushes new_alert events → React state updated inline (no reload)"),
+  bullet("Initial load: fetches /api/alerts on mount"),
+  bullet("Realtime: SSE /api/stream pushes alert, device, stats events → React state updated inline (no reload)"),
   p("Live packet stream (Live Traffic tab) uses a dedicated SSE connection to /api/stream. Each packet event is a WiFiPacket JSON object. The browser updates local state only — no polling, no re-renders of other tabs."),
 
   new Paragraph({ children: [new PageBreak()] }),
@@ -450,15 +483,43 @@ const section8 = [
   mixed(bold("Linux: "), normal("Run once: sudo npm run setup:capture:linux  then  npm run dev")),
 
   h("8.4 Docker Deployment", HeadingLevel.HEADING_2),
-  mixed(code("docker compose up"), normal("")),
-  p("The provided docker-compose.yml mounts the host network interface and runs the full stack including live capture."),
+  p("The recommended way to run SALAMANDA in any environment. The image is published to GitHub Container Registry (GHCR) and contains all dependencies — Node.js runtime, npm packages, ONNX models, Snort rules, and libpcap."),
+  mixed(bold("Pull and run (all platforms):"), normal("")),
+  mixed(code("docker pull ghcr.io/k227-arch/salamanda-wids:latest"), normal("")),
+  mixed(code("docker run -d --name salamanda-wids -p 3001:3000 ghcr.io/k227-arch/salamanda-wids:latest"), normal("")),
+  p("Access at http://localhost:3001"),
+  mixed(bold("Docker Compose (recommended — supports env vars and persistent data):"), normal("")),
+  mixed(code("git clone https://github.com/K227-arch/-Smart-WiFi-Intrusion-Detection-System.git"), normal("")),
+  mixed(code("cp .env.example .env  # edit as needed"), normal("")),
+  mixed(code("docker compose up -d"), normal("")),
+  mixed(bold("Live packet capture on Linux:"), normal(" Copy docker-compose.override.example.yml to docker-compose.override.yml, set CAPTURE_IFACE=wlan0, then docker compose up -d. Requires host networking + NET_RAW/NET_ADMIN capabilities.")),
+  mixed(bold("Windows / macOS Docker:"), normal(" Runs in simulator mode (synthetic traffic). For native live capture on Windows, use the desktop installer with Npcap.")),
 
-  h("8.5 Environment Variables", HeadingLevel.HEADING_2),
+  h("8.5 GitHub Releases", HeadingLevel.HEADING_2),
+  p("Pre-built installers and Docker image tarballs are published automatically on every versioned tag push. Available at: https://github.com/K227-arch/-Smart-WiFi-Intrusion-Detection-System/releases"),
   twoColTable([
-    ["CAPTURE_IFACE", "Override the auto-detected capture interface name (e.g. WiFi, eth0, wlan0)"],
+    ["SALAMANDA.WIDS.Setup.*.exe", "Windows NSIS installer (recommended — includes Npcap prompt)"],
+    ["SALAMANDA.WIDS.*.exe", "Windows portable — no install, run from anywhere"],
+    ["SALAMANDA.WIDS-*.AppImage", "Linux — make executable and run directly"],
+    ["salamanda-wids_*.deb", "Linux Debian/Ubuntu installer"],
+    ["SALAMANDA.WIDS-*.dmg", "macOS disk image (x64 and arm64)"],
+    ["salamanda-wids-*-linux-amd64.tar.gz", "Docker image for offline/air-gapped environments"],
+    ["docker-compose.yml", ".env.example", "docker-compose.override.example.yml", "Deployment configuration files"],
+  ], "File", "Description"),
+
+  h("8.6 Environment Variables", HeadingLevel.HEADING_2),
+  twoColTable([
+    ["CAPTURE_IFACE", "Override the auto-detected capture interface (e.g. WiFi, eth0, wlan0)"],
     ["CAPTURE_FILTER", "BPF filter string for libpcap (e.g. 'tcp or udp'). Default: capture all."],
-    ["GEMINI_API_KEY", "Google Gemini API key. Required to enable the AI Terminal Agent. Get free at aistudio.google.com/apikey"],
-    ["APP_URL", "Public URL of the app (used for OAuth redirects if re-enabled). Default: http://localhost:3000"],
+    ["SUPABASE_URL", "Supabase project URL for optional cloud DB sync"],
+    ["SUPABASE_SECRET_KEY", "Supabase service role key (server-side only). App runs fully local without this."],
+    ["VITE_SUPABASE_URL", "Same as SUPABASE_URL — exposed to the browser via Vite"],
+    ["VITE_SUPABASE_PUBLISHABLE_KEY", "Supabase anon/publishable key for the frontend"],
+    ["GEMINI_API_KEY", "Google Gemini API key. Required for the AI Terminal Agent. Free at aistudio.google.com/apikey"],
+    ["APP_URL", "Public URL of the app. Default: http://localhost:3000"],
+    ["HOST", "IP address for Express to bind to. Default: 127.0.0.1 (use 0.0.0.0 in Docker)"],
+    ["PORT", "Port for the server. Default: 3000"],
+    ["SMTP_HOST / SMTP_USER / SMTP_PASS", "SMTP server credentials for OTP email delivery. If unset, OTPs appear in the login UI."],
   ], "Variable", "Description"),
   new Paragraph({ children: [new PageBreak()] }),
 ];
@@ -491,7 +552,23 @@ const section9 = [
     ["PUT  /api/config",                "Update engine configuration"],
     ["GET  /api/anomaly-baseline",      "Statistical anomaly baseline stats"],
     ["GET  /api/traffic/chart",         "Traffic bucket data for charts (last 12 × 30s buckets)"],
-    ["GET  /api/stream",                "SSE stream: packet, alert, device, session events"],
+    ["GET  /api/analytics",             "Detection counts, accuracy, false positive rates"],
+    ["GET  /api/activity",              "Per-device website and application activity"],
+    ["GET  /api/ip/addresses",          "All local IP addresses across interfaces"],
+    ["GET  /api/ip/routes",             "System routing table (parsed from OS)"],
+    ["GET  /api/ip/dhcp",               "DHCP-assigned device list"],
+    ["GET  /api/ip/dns",                "Configured DNS servers"],
+    ["GET  /api/routing/table",         "Full routing table with raw output"],
+    ["POST  /api/tools/ping",           "Ping a host: { host, count }"],
+    ["POST  /api/tools/traceroute",     "Traceroute to a host: { host }"],
+    ["POST  /api/tools/ipscan",         "Scan an IP range: { range }"],
+    ["GET  /api/tools/bandwidth",       "Current bandwidth and packet stats"],
+    ["POST  /api/pcap/replay",          "Replay a PCAP file: { filePath, speed }"],
+    ["GET  /api/sessions/active",       "List users currently viewing the dashboard"],
+    ["POST  /api/session/register",     "Register active session on login"],
+    ["POST  /api/session/heartbeat",    "Keep session alive (call every 30s)"],
+    ["POST  /api/session/leave",        "Mark session inactive on logout"],
+    ["GET  /api/stream",                "SSE stream: packet, alert, device, stats, session events"],
     ["POST  /api/terminal/exec",        "Execute a shell command, returns {stdout, stderr}"],
     ["POST  /api/terminal/ai",          "AI agent: plan + execute + summarise a natural language task (Gemini)"],
     ["POST  /api/local-auth/signup",    "Create account with email + password + name"],
@@ -500,7 +577,30 @@ const section9 = [
     ["POST  /api/local-auth/resend-otp","Resend OTP to registered email"],
     ["GET  /api/local-auth/me",         "Get current user from Bearer token"],
     ["POST  /api/local-auth/signout",   "Invalidate session token"],
+    ["GET  /api/local-auth/users",      "Admin: list all users"],
+    ["PUT  /api/local-auth/users/:id",  "Admin: update user record"],
+    ["DELETE  /api/local-auth/users/:id","Admin: delete user"],
   ], "Endpoint", "Description"),
+  new Paragraph({ children: [new PageBreak()] }),
+];
+
+// ── Section 9b — Supabase Cloud Sync ─────────────────────────────────────────
+const section9b = [
+  h("9b. Supabase Cloud Sync (Optional)"),
+  p("SALAMANDA can optionally sync data to a Supabase PostgreSQL database. All writes are fire-and-forget — the app never blocks, crashes, or slows due to database issues. When SUPABASE_SECRET_KEY is not set, the app runs entirely locally with data persisted to JSON files in data/."),
+  twoColTable([
+    ["devices", "MAC, IP, hostname, status, signal, first_seen, last_seen — upserted on new device or device update"],
+    ["alerts", "id, type, severity, description, timestamp, dismissed — inserted on new alert, updated on dismiss"],
+    ["traffic_buckets", "time, packet counts (data/beacon/deauth/mgmt), duration — inserted every 30 seconds"],
+    ["detection_stats", "detection_counts per type, total_packets_processed — updated every 30s and on new alert"],
+    ["user_sessions", "id, user_id, last_seen_at, is_active — upserted on login, updated on heartbeat/logout"],
+  ], "Table", "Data & Trigger"),
+  new Paragraph({ text: "", spacing: { after: 120 } }),
+  h("Setup", HeadingLevel.HEADING_2),
+  bullet("Create a Supabase project at https://supabase.com"),
+  bullet("Run the schema SQL from the supabase/ directory in the repo"),
+  bullet("Add SUPABASE_URL and SUPABASE_SECRET_KEY to .env.local"),
+  bullet("Restart the server — sync begins automatically"),
   new Paragraph({ children: [new PageBreak()] }),
 ];
 
@@ -575,7 +675,7 @@ const section12 = [
 const doc = new Document({
   creator: "SALAMANDA WIDS",
   title: "SALAMANDA Smart WiFi Intrusion Detection System — Documentation",
-  description: "Full technical and user reference manual for SALAMANDA v2.0",
+  description: "Full technical and user reference manual for SALAMANDA v2.1",
   styles: {
     default: {
       document: {
@@ -606,7 +706,7 @@ const doc = new Document({
       default: new Header({
         children: [new Paragraph({
           children: [
-            new TextRun({ text: "SALAMANDA WIDS — System Documentation v2.0", size: 18, color: "94A3B8" }),
+            new TextRun({ text: "SALAMANDA WIDS — System Documentation v2.1", size: 18, color: "94A3B8" }),
           ],
           border: { bottom: { style: BorderStyle.SINGLE, size: 1, color: "E2E8F0" } },
         })],
@@ -616,7 +716,7 @@ const doc = new Document({
       default: new Footer({
         children: [new Paragraph({
           children: [
-            new TextRun({ text: "© 2025 SALAMANDA Project  |  Internal Documentation", size: 18, color: "94A3B8" }),
+            new TextRun({ text: "© 2026 SALAMANDA Project  |  Internal Documentation  |  v2.1", size: 18, color: "94A3B8" }),
           ],
           alignment: AlignmentType.RIGHT,
           border: { top: { style: BorderStyle.SINGLE, size: 1, color: "E2E8F0" } },
@@ -634,6 +734,7 @@ const doc = new Document({
       ...section7,
       ...section8,
       ...section9,
+      ...section9b,
       ...section10,
       ...section11,
       ...section12,

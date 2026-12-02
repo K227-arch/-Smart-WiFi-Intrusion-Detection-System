@@ -90,19 +90,6 @@ jobs:
           provenance: true
           sbom: true
 
-      # ── Export amd64 tarball for offline/air-gapped install ──────────────
-      # Build single-arch into a local docker-tar OCI archive, then gzip it
-      - name: Export image tarball (amd64)
-        run: |
-          docker buildx build \
-            --platform linux/amd64 \
-            --output "type=docker,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.version.outputs.ver }}" \
-            --load \
-            . 2>&1 | tail -5
-          docker save "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.version.outputs.ver }}" \
-            | gzip > salamanda-wids-${{ steps.version.outputs.ver }}-linux-amd64.tar.gz
-          echo "amd64 tarball: $(du -sh salamanda-wids-${{ steps.version.outputs.ver }}-linux-amd64.tar.gz)"
-
       # ── Create / update GitHub Release ──────────────────────────────────
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
@@ -141,19 +128,11 @@ jobs:
             docker compose up -d
             ```
 
-            ### Offline / Air-gapped Install
-
-            ```bash
-            docker load < salamanda-wids-${{ steps.version.outputs.ver }}-linux-amd64.tar.gz
-            docker run -d -p 3001:3000 ghcr.io/${{ github.repository_owner }}/salamanda-wids:${{ steps.version.outputs.ver }}
-            ```
-
             ### Notes
-            - **Windows / macOS**: runs in simulator mode (synthetic traffic). For native live capture on Windows, install [Npcap](https://npcap.com).
+            - **Windows**: use the desktop installer from this release. For Docker, runs in simulator mode (synthetic traffic).
             - **Linux**: live capture works with `--cap-add=NET_RAW --cap-add=NET_ADMIN` (see `docker-compose.override.example.yml`).
             - Image digest: `${{ steps.build.outputs.digest }}`
           files: |
-            salamanda-wids-${{ steps.version.outputs.ver }}-linux-amd64.tar.gz
             docker-compose.yml
             docker-compose.override.example.yml
             .env.example
