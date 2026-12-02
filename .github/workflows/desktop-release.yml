@@ -52,6 +52,28 @@ jobs:
       - name: Compile Electron main process
         run: npx tsc -p electron/tsconfig.json
 
+      - name: Download official Npcap 1.90 installer (bundled for end users)
+        shell: bash
+        env:
+          NPCAP_URL: https://npcap.com/dist/npcap-1.90.exe
+          NPCAP_SHA256: 682b57e1c05ef375931975c9d6ded40888f4bfdf9f4b11571e654f962f1199b6
+        run: |
+          set -euo pipefail
+          mkdir -p installers
+          curl -L --fail --retry 3 -o installers/npcap-1.90.exe "$NPCAP_URL"
+          # Sanity checks: must be a multi-MB PE binary with the expected digest
+          size=$(stat -c%s installers/npcap-1.90.exe)
+          if [ "$size" -lt 1000000 ]; then
+            echo "::error::Npcap installer too small ($size bytes) — download failed or URL changed"
+            exit 1
+          fi
+          actual=$(sha256sum installers/npcap-1.90.exe | awk '{print tolower($1)}')
+          if [ "$actual" != "$NPCAP_SHA256" ]; then
+            echo "::error::Npcap installer checksum mismatch (got $actual, expected $NPCAP_SHA256)"
+            exit 1
+          fi
+          echo "Npcap 1.90 installer verified: $size bytes, sha256 $actual"
+
       - name: Build Electron app (NSIS installer)
         run: npx electron-builder --win --config.win.target=nsis --publish never
 
@@ -205,7 +227,7 @@ jobs:
             ### Quick Start
 
             1. Download the `.exe` installer
-            2. Run it (requires admin — the installer prompts for Npcap live capture)
+            2. Run it (requires admin — Npcap 1.90 is bundled; on first run the app offers a one-click elevated install for live capture)
             3. The app starts automatically and opens the dashboard
 
             ### Docker (other platforms)
